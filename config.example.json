@@ -1,0 +1,22 @@
+{
+    "port": 3443,
+    "followRedirects": false,
+    "logLevel": "info",
+    "models": [
+        {
+            "id": "kimi-k2-0905-previwe",
+            "provider_id": "moonshot",
+            "extra_headers": {},
+            "extra_fields": {
+                "temperature": "0.6"
+            }
+        }
+    ],
+    "providers": [
+        {
+            "id": "moonshot",
+            "baseUrl": "https://api.moonshot.cn/v1",
+            "apiKeyEnv": "MOONSHOT_API_KEY"
+        }
+    ]
+}

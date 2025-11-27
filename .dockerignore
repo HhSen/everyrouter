@@ -1,0 +1,14 @@
+node_modules
+dist
+logs
+*.log
+.env
+.DS_Store
+.git
+.gitignore
+README.md
+.vscode
+*.md
+eslint.config.mts
+config.example.json
+
