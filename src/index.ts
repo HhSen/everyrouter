@@ -6,20 +6,25 @@ import logger from "./logger.js"
 import { config } from "./config.js"
 
 const app = express()
-const port = 3444
+const port = 3443
 
-app.use(express.json())
-app.use(express.urlencoded({ extended: true }))
+const bodySizeLimit = process.env['BODY_SIZE_LIMIT'] ?? "10mb"
+app.use(express.json({ limit: bodySizeLimit }))
+app.use(express.urlencoded({ extended: true, limit: bodySizeLimit }))
 
 function getModel(req: Request) {
     const modelId = req.body?.model as string
     if (!modelId) {
-        throw new Error(`No model specified in request body for ${req.method} ${req.url}`)
+        const msg = `No model specified in request body for ${req.method} ${req.url}`
+        logger.error(msg)
+        throw new Error(msg)
     }
 
     const model = config.models.find(m => m.id === modelId)
     if (!model) {
-        throw new Error(`Model '${modelId}' not found`)
+        const msg = `Model '${modelId}' not found`
+        logger.error(msg)
+        throw new Error(msg)
     }
 
     return model
@@ -29,7 +34,9 @@ function getProvider(req: Request) {
     const model = getModel(req)
     const provider = config.providers.find(p => p.id === model.providerId)
     if (!provider) {
-        throw new Error(`Provider ${model.providerId} not found`)
+        const msg = `Provider ${model.providerId} not found`
+        logger.error(msg)
+        throw new Error(msg)
     }
 
     return provider
@@ -57,12 +64,17 @@ const proxyOptions: Options<Request, Response> = {
             // authorization for different provider
             const apiKey = process.env[provider.apiKeyEnv]
             if (!apiKey) {
-                throw new Error(`API key not configured for provider ${provider.id}`)
+                const msg = `API key not configured for provider ${provider.id}`
+                logger.error(msg)
+                throw new Error(msg)
             }
             proxyReq.setHeader('Authorization', `Bearer ${apiKey}`)
 
             // add extra headers
             model.extraHeaders.forEach((value, key) => {
+                if (typeof value !== "number" || typeof value !== "string") {
+                    return
+                }
                 proxyReq.setHeader(key, value)
             })
 
@@ -85,7 +97,7 @@ const proxyOptions: Options<Request, Response> = {
             proxyReq.write(data)
             proxyReq.end()
         },
-        proxyRes: (proxyRes, _req) => {
+        proxyRes: (proxyRes) => {
             logger.info(`Received ${proxyRes.statusCode}`)
         }
     },
@@ -94,7 +106,7 @@ const proxyOptions: Options<Request, Response> = {
 const proxy = createProxyMiddleware(proxyOptions)
 
 // Health check endpoint
-app.get("/health", (_req, res) => {
+app.get("/health", (_, res) => {
     res.json({
         status: 'healthy',
         timestamp: new Date().toISOString(),

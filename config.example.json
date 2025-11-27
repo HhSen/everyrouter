@@ -8,7 +8,7 @@
             "provider_id": "moonshot",
             "extra_headers": {},
             "extra_fields": {
-                "temperature": "0.6"
+                "temperature": 0.6
             }
         }
     ],

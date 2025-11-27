@@ -18,8 +18,8 @@ function snakeToCamel(str: string): string {
  * Recursively transforms object keys from snake_case to camelCase
  * Handles nested objects and arrays
  */
-function transformKeysToCamel(obj: any): any {
-    if (obj === null || typeof obj === "object") {
+function transformKeysToCamel(obj: unknown): unknown {
+    if (obj === null || typeof obj !== "object") {
         return obj
     }
 
@@ -27,23 +27,12 @@ function transformKeysToCamel(obj: any): any {
         return obj.map(transformKeysToCamel)
     }
 
-    const transformed: any = {}
-    for (const [key, value] of Object.entries(obj)) {
+    const transformed: Record<string, unknown> = {}
+    for (const [key, value] of Object.entries(obj as Record<string, unknown>)) {
         const camelKey = snakeToCamel(key)
         transformed[camelKey] = transformKeysToCamel(value)
     }
     return transformed
-}
-
-/**
- * Transforms specific fields that need Map conversion
- */
-function transformModelFields(model: any): any {
-    return {
-        ...model,
-        extraHeaders: new Map(Object.entries(model.extraHeaders || {})),
-        extraFields: new Map(Object.entries(model.extraFields || {}))
-    }
 }
 
 interface ConfigJson {
@@ -53,8 +42,8 @@ interface ConfigJson {
     models?: Array<{
         id: string
         provider_id: string
-        extra_headers?: Record<string, string>
-        extra_fields?: Record<string, string>
+        extra_headers?: Record<string, unknown>
+        extra_fields?: Record<string, unknown>
     }>
     providers?: Array<Provider>
 }
@@ -68,8 +57,8 @@ interface Provider {
 export interface Model {
     id: string
     providerId: string
-    extraHeaders: Map<string, string>
-    extraFields: Map<string, string>
+    extraHeaders: Map<string, unknown>
+    extraFields: Map<string, unknown>
 }
 
 export interface Config {
@@ -87,19 +76,47 @@ function loadConfig(): Config {
     try {
         const file = readFileSync(configPath, "utf-8")
         configJson = JSON.parse(file)
-    } catch (error) {
+    } catch {
         console.warn(`Warning: config.json not found at ${configPath}, using default values`)
     }
 
-    const config = transformKeysToCamel(configJson)
-    const models: Model[] = (config.models || []).map(transformModelFields)
+    const config = transformKeysToCamel(configJson) as Config
+
+    const models: Model[] = (config.models || []).map((m: unknown) => {
+        const model = m as {
+            id: string
+            providerId: string
+            extraHeaders?: Record<string, unknown>
+            extraFields?: Record<string, unknown>
+        }
+        const extraHeaders = new Map<string, unknown>()
+        if (model.extraHeaders && typeof model.extraHeaders === "object") {
+            for (const [key, value] of Object.entries(model.extraHeaders)) {
+                extraHeaders.set(key, value)
+            }
+        }
+
+        const extraFields = new Map<string, unknown>()
+        if (model.extraFields && typeof model.extraFields === "object") {
+            for (const [key, value] of Object.entries(model.extraFields)) {
+                extraFields.set(key, value)
+            }
+        }
+
+        return {
+            id: model.id,
+            providerId: model.providerId,
+            extraHeaders,
+            extraFields,
+        }
+    })
 
     return {
         timeout: config.timeout || 30000,
         followRedirects: config.followRedirects ?? false,
         logLevel: config.logLevel || "info",
         providers: config.providers || [],
-        models
+        models,
     }
 }
 
